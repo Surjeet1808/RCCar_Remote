@@ -3,7 +3,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 const DEFAULT_MAX_SPEED = 500;
 const API_THROTTLE_MS = 150; // increased from 80ms — ESP8266 needs breathing room
 
-const DEFAULT_IP = "10.142.146.170";
+const DEFAULT_IP = "10.142.146.100";
 
 function computeMotors(x, y, maxSpeed) {
   const left  = Math.round(Math.max(-1, Math.min(1, y + x)) * maxSpeed);
