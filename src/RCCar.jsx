@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 
-const DEFAULT_MAX_SPEED = 500;
+const DEFAULT_MAX_SPEED = 200;
 const API_THROTTLE_MS = 150; // increased from 80ms — ESP8266 needs breathing room
 
 const DEFAULT_IP = "10.142.146.100";
@@ -219,13 +219,15 @@ export default function RCCar() {
             </span>
           </div>
         </div>
-        <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
+        <div style={{ display:"flex", gap:8, flexWrap:"wrap", alignItems:"center" }}>
           <input value={ip} onChange={e => setIp(e.target.value)} placeholder="ESP8266 IP address"
             style={{ flex:1, minWidth:160, padding:"7px 10px", borderRadius:8, fontSize:13, background:"#0f172a", border:"1px solid #1e3a5f", color:"#e2e8f0", outline:"none" }} />
-          <input type="number" value={maxSpeed} min={50} max={1000} step={10}
-            onChange={e => setMaxSpeed(Math.max(50, Math.min(1000, Number(e.target.value) || DEFAULT_MAX_SPEED)))}
-            style={{ width:110, padding:"7px 10px", borderRadius:8, fontSize:13, background:"#0f172a", border:"1px solid #1e3a5f", color:"#e2e8f0", outline:"none" }}
-            placeholder="Max speed" />
+          <div style={{ display:"flex", flexDirection:"column", minWidth:160 }}>
+            <label style={{ fontSize:11, color:"#94a3b8", marginBottom:4 }}>Max Speed: {maxSpeed}</label>
+            <input type="range" value={maxSpeed} min={50} max={1000} step={10}
+              onChange={e => setMaxSpeed(Number(e.target.value))}
+              style={{ width:"100%" }} />
+          </div>
           <button onClick={() => sendMotors(motors)}
             style={{ padding:"7px 14px", borderRadius:8, fontSize:13, cursor:"pointer", background:"#1d4ed8", border:"none", color:"#fff", fontWeight:500 }}>
             Test
