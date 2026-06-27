@@ -1,13 +1,13 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 
-const MAX_SPEED = 500;
+const DEFAULT_MAX_SPEED = 500;
 const API_THROTTLE_MS = 150; // increased from 80ms — ESP8266 needs breathing room
 
-const DEFAULT_IP = "192.168.1.100";
+const DEFAULT_IP = "10.142.146.170";
 
-function computeMotors(x, y) {
-  const left  = Math.round(Math.max(-1, Math.min(1, y + x)) * MAX_SPEED);
-  const right = Math.round(Math.max(-1, Math.min(1, y - x)) * MAX_SPEED);
+function computeMotors(x, y, maxSpeed) {
+  const left  = Math.round(Math.max(-1, Math.min(1, y + x)) * maxSpeed);
+  const right = Math.round(Math.max(-1, Math.min(1, y - x)) * maxSpeed);
   return { A: left, B: right, C: left, D: right };
 }
 
@@ -93,8 +93,8 @@ function Joystick({ onChange }) {
   );
 }
 
-function MotorBar({ label, value }) {
-  const pct = Math.abs(value) / MAX_SPEED * 100;
+function MotorBar({ label, value, maxSpeed }) {
+  const pct = Math.abs(value) / maxSpeed * 100;
   const col = value > 20 ? "#4ade80" : value < -20 ? "#f87171" : "#374151";
   return (
     <div style={{ marginBottom:8 }}>
@@ -112,6 +112,7 @@ function MotorBar({ label, value }) {
 
 export default function RCCar() {
   const [ip, setIp] = useState(DEFAULT_IP);
+  const [maxSpeed, setMaxSpeed] = useState(DEFAULT_MAX_SPEED);
   const [jx, setJx] = useState(0);
   const [jy, setJy] = useState(0);
   const [motors, setMotors] = useState({ A:0, B:0, C:0, D:0 });
@@ -148,7 +149,7 @@ export default function RCCar() {
 
   // Throttle + drop-if-inflight
   const dispatch = useCallback((x, y) => {
-    const m = computeMotors(x, y);
+    const m = computeMotors(x, y, maxSpeed);
     setMotors(m);
     const now = Date.now();
     if (now - lastSent.current > API_THROTTLE_MS && !inflight.current) {
@@ -162,12 +163,16 @@ export default function RCCar() {
         sendMotors(m);
       }, API_THROTTLE_MS);
     }
-  }, [sendMotors]);
+  }, [sendMotors, maxSpeed]);
 
   const onJoystick = useCallback((x, y) => {
     setJx(x); setJy(y);
     dispatch(x, y);
   }, [dispatch]);
+
+  useEffect(() => {
+    dispatch(jx, jy);
+  }, [maxSpeed, jx, jy, dispatch]);
 
   useEffect(() => {
     function update() {
@@ -191,7 +196,7 @@ export default function RCCar() {
     return () => { window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); };
   }, [dispatch]);
 
-  const speed = Math.round(Math.sqrt(jx * jx + jy * jy) * MAX_SPEED);
+  const speed = Math.round(Math.sqrt(jx * jx + jy * jy) * maxSpeed);
 
   return (
     <div style={{ minHeight:"100vh", background:"#030712", color:"#e2e8f0", fontFamily:"'Inter','Segoe UI',sans-serif", display:"flex", flexDirection:"column", alignItems:"center", padding:"24px 16px", boxSizing:"border-box" }}>
@@ -214,9 +219,13 @@ export default function RCCar() {
             </span>
           </div>
         </div>
-        <div style={{ display:"flex", gap:8 }}>
+        <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
           <input value={ip} onChange={e => setIp(e.target.value)} placeholder="ESP8266 IP address"
-            style={{ flex:1, padding:"7px 10px", borderRadius:8, fontSize:13, background:"#0f172a", border:"1px solid #1e3a5f", color:"#e2e8f0", outline:"none" }} />
+            style={{ flex:1, minWidth:160, padding:"7px 10px", borderRadius:8, fontSize:13, background:"#0f172a", border:"1px solid #1e3a5f", color:"#e2e8f0", outline:"none" }} />
+          <input type="number" value={maxSpeed} min={50} max={1000} step={10}
+            onChange={e => setMaxSpeed(Math.max(50, Math.min(1000, Number(e.target.value) || DEFAULT_MAX_SPEED)))}
+            style={{ width:110, padding:"7px 10px", borderRadius:8, fontSize:13, background:"#0f172a", border:"1px solid #1e3a5f", color:"#e2e8f0", outline:"none" }}
+            placeholder="Max speed" />
           <button onClick={() => sendMotors(motors)}
             style={{ padding:"7px 14px", borderRadius:8, fontSize:13, cursor:"pointer", background:"#1d4ed8", border:"none", color:"#fff", fontWeight:500 }}>
             Test
@@ -232,12 +241,12 @@ export default function RCCar() {
           <div>
             <div style={{ fontSize:11, color:"#64748b", marginBottom:2 }}>Speed</div>
             <div style={{ fontSize:40, fontWeight:700, lineHeight:1, color: speed > 0 ? "#38bdf8" : "#475569" }}>{speed}</div>
-            <div style={{ fontSize:11, color:"#64748b", marginTop:2 }}>/ {MAX_SPEED}</div>
+            <div style={{ fontSize:11, color:"#64748b", marginTop:2 }}>/ {maxSpeed}</div>
           </div>
           <CarSVG x={jx} y={jy} />
           <div style={{ textAlign:"right" }}>
             <div style={{ fontSize:11, color:"#64748b", marginBottom:2 }}>Direction</div>
-            <div style={{ fontSize:15, fontWeight:600, color: dirColor(jy * MAX_SPEED) }}>
+            <div style={{ fontSize:15, fontWeight:600, color: dirColor(jy * maxSpeed) }}>
               {jy > 0.1 ? "Forward" : jy < -0.1 ? "Reverse" : "Idle"}
             </div>
             <div style={{ fontSize:12, color:"#64748b", marginTop:4 }}>
@@ -249,10 +258,10 @@ export default function RCCar() {
         {/* Motor bars */}
         <div style={{ background:"#0f172a", borderRadius:12, padding:"14px 16px", marginBottom:20 }}>
           <div style={{ fontSize:11, color:"#475569", marginBottom:10, fontWeight:500, letterSpacing:"0.05em" }}>MOTOR OUTPUT</div>
-          <MotorBar label="A  (D1+D2)" value={motors.A} />
-          <MotorBar label="B  (D3+D5)" value={motors.B} />
-          <MotorBar label="C  (D6+D7)" value={motors.C} />
-          <MotorBar label="D  (RX+TX)" value={motors.D} />
+          <MotorBar label="A  (D1+D2)" value={motors.A} maxSpeed={maxSpeed} />
+          <MotorBar label="B  (D3+D5)" value={motors.B} maxSpeed={maxSpeed} />
+          <MotorBar label="C  (D6+D7)" value={motors.C} maxSpeed={maxSpeed} />
+          <MotorBar label="D  (RX+TX)" value={motors.D} maxSpeed={maxSpeed} />
         </div>
 
         {/* Joystick */}
